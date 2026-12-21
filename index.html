@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Entity 303 MR - Online Roblox Co-op</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; font-family: system-ui, sans-serif; color: white; user-select: none; }
+    #start-screen {
+      position: fixed; inset: 0; background: rgba(8, 8, 14, 0.97);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 16px; z-index: 20; overflow-y: auto;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; color: #ef4444; letter-spacing: 1px; }
+    .sub { max-width: 330px; color: #94a3b8; margin-bottom: 12px; font-size: 12px; }
+    .label { font-size: 10px; text-transform: uppercase; color: #cbd5e1; margin: 6px 0 5px; font-weight: bold; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; justify-content: center; }
+    .char-btn {
+      padding: 10px 14px; border-radius: 10px; border: 2px solid #334155;
+      background: #0f172a; color: #e2e8f0; font-weight: bold; font-size: 12px; cursor: pointer;
+    }
+    .sel-bacon { border-color: #f59e0b; background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+    .sel-noob { border-color: #facc15; background: rgba(250, 204, 21, 0.22); color: #fef08a; }
+    .online-box {
+      background: rgba(15, 23, 42, 0.9); border: 1px solid #334155; border-radius: 12px;
+      padding: 10px; margin: 4px 0 12px; max-width: 330px; width: 100%;
+    }
+    input {
+      background: #020617; border: 1px solid #475569; color: white; padding: 8px;
+      border-radius: 8px; width: 88px; text-align: center; font-weight: bold; font-size: 14px; text-transform: uppercase;
+    }
+    #host-btn, #join-btn {
+      background: #8b5cf6; color: white; border: none; padding: 8px 12px;
+      font-size: 12px; font-weight: bold; border-radius: 8px; cursor: pointer;
+    }
+    #start-btn {
+      background: #ef4444; color: white; border: none; padding: 15px 32px;
+      font-size: 17px; font-weight: 900; border-radius: 12px; cursor: pointer;
+      box-shadow: 0 4px 20px rgba(239, 68, 68, 0.5);
+    }
+    button:disabled { opacity: 0.45; }
+
+    #raw-cam { display: none; }
+    #passthrough-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 1;
+    }
+    #three-container {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+    }
+    #hud {
+      position: fixed; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between;
+      align-items: center; pointer-events: none; z-index: 10; font-size: 14px; font-weight: 900;
+    }
+    #net-badge {
+      position: fixed; top: 40px; left: 12px; background: rgba(139, 92, 246, 0.4);
+      border: 1px solid #a78bfa; padding: 3px 8px; border-radius: 8px; font-size: 11px; z-index: 10; display: none;
+    }
+    #trick-banner {
+      position: fixed; top: 66px; left: 50%; transform: translateX(-50%);
+      background: rgba(153, 27, 27, 0.9); border: 1px solid #f87171;
+      padding: 5px 14px; border-radius: 16px; font-size: 12px; font-weight: bold;
+      display: none; z-index: 12; white-space: nowrap;
+    }
+    .bottom-bar {
+      position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 15;
+      display: flex; justify-content: space-between; gap: 8px;
+    }
+    .action-btn {
+      background: rgba(15, 23, 42, 0.85); color: #fca5a5; border: 1px solid #ef4444;
+      padding: 9px 12px; border-radius: 10px; font-size: 11px; font-weight: bold; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="start-screen">
+    <h1>ENTITY 303: CO-OP MR</h1>
+    <div class="sub">Hunt Entity 303 together in your house as Roblox avatars!</div>
+
+    <div class="label">1. Choose Your Roblox Character</div>
+    <div class="row">
+      <button id="pick-bacon" class="char-btn sel-bacon">SAMMY (BACON)<br><small>Bacon Hair & Jacket</small></button>
+      <button id="pick-noob" class="char-btn">ROBLOX NOOB<br><small>Yellow, Blue & Green</small></button>
+    </div>
+
+    <div class="online-box">
+      <div class="label" style="margin-top:0;color:#c4b5fd;">2. Online Room (Syncs Entity 303 & Avatars)</div>
+      <div style="display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;">
+        <button id="host-btn" disabled>CREATE ROOM</button>
+        <span style="color:#64748b;font-size:11px;">OR</span>
+        <input id="room-input" placeholder="CODE" maxlength="6" />
+        <button id="join-btn" disabled>JOIN</button>
+      </div>
+      <div id="room-status" style="font-size:11px;color:#a78bfa;margin-top:6px;">Loading multiplayer...</div>
+    </div>
+
+    <button id="start-btn" disabled>LOADING AI...</button>
+  </div>
+
+  <video id="raw-cam" playsinline muted autoplay></video>
+  <canvas id="passthrough-canvas"></canvas>
+  <div id="three-container"></div>
+
+  <div id="hud">
+    <div style="background:rgba(15,23,42,0.8);padding:5px 10px;border-radius:10px;color:#fca5a5;">PUNCHED: <span id="score">0</span></div>
+    <div id="status" style="background:rgba(15,23,42,0.8);padding:5px 10px;border-radius:10px;font-size:12px;">Watching...</div>
+  </div>
+  <div id="net-badge">ROOM: SOLO</div>
+  <div id="trick-banner"></div>
+
+  <div class="bottom-bar">
+    <button id="summon-btn" class="action-btn">CALL ENTITY OUT</button>
+    <button id="bg-btn" class="action-btn">CLEAN ROOM BG</button>
+  </div>
+
+  <script>
+    let selectedChar = 'BACON'; // 'BACON' (Sammy) or 'NOOB'
+    const pickBacon = document.getElementById('pick-bacon');
+    const pickNoob = document.getElementById('pick-noob');
+
+    pickBacon.addEventListener('click', () => {
+      selectedChar = 'BACON';
+      pickBacon.className = 'char-btn sel-bacon';
+      pickNoob.className = 'char-btn';
+    });
+    pickNoob.addEventListener('click', () => {
+      selectedChar = 'NOOB';
+      pickNoob.className = 'char-btn sel-noob';
+      pickBacon.className = 'char-btn';
+    });
+
+    const startBtn = document.getElementById('start-btn');
+    const startScreen = document.getElementById('start-screen');
+    const hostBtn = document.getElementById('host-btn'), joinBtn = document.getElementById('join-btn');
+    const roomInput = document.getElementById('room-input'), roomStatus = document.getElementById('room-status');
+    const netBadge = document.getElementById('net-badge');
+    const scoreEl = document.getElementById('score'), statusEl = document.getElementById('status');
+    const trickBanner = document.getElementById('trick-banner');
+    const videoEl = document.getElementById('raw-cam');
+    const passCanvas = document.getElementById('passthrough-canvas'), passCtx = passCanvas.getContext('2d');
+    const threeContainer = document.getElementById('three-container');
+    const summonBtn = document.getElementById('summon-btn'), bgBtn = document.getElementById('bg-btn');
+
+    const cleanRoomCanvas = document.createElement('canvas');
+    const cleanRoomCtx = cleanRoomCanvas.getContext('2d');
+    let hasCleanRoom = false;
+    let latestPoseLandmarks = null;
+
+    const threeUrl = atob('aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvdGhyZWUuanMvcjEyOC90aHJlZS5taW4uanM=');
+    const mpHandsBase = atob('aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9AbWVkaWFwaXBlL2hhbmRzLw==');
+    const mpPoseBase = atob('aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9AbWVkaWFwaXBlL3Bvc2Uv');
+    const peerUrl1 = atob('aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvcGVlcmpzLzEuNS40L3BlZXJqcy5taW4uanM=');
+    const peerUrl2 = atob('aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9wZWVyanNAMi41LjQvZGlzdC9wZWVyanMubWluLmpz');
+
+    function loadScript(src) {
+      return new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = src; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+      });
+    }
+
+    Promise.all([
+      loadScript(threeUrl),
+      loadScript(mpHandsBase + 'hands.js'),
+      loadScript(mpPoseBase + 'pose.js')
+    ]).then(() => {
+      startBtn.disabled = false;
+      startBtn.textContent = 'START HUNT';
+    });
+
+    loadScript(peerUrl1).catch(() => loadScript(peerUrl2)).then(() => {
+      hostBtn.disabled = false;
+      joinBtn.disabled = false;
+      roomStatus.textContent = 'Solo ready (or Create / Join Room)';
+    });
+
+    let score = 0;
+    let scene, camera, playerRig, renderer, audioCtx;
+    let entity303 = null, decoyClone = null;
+    let fistMeshes = [], particles = [];
+    let walkSpeed = 0, lastStepTime = 0;
+
+    // Entity 303 Shared State
+    let aiState = 'CHASE';
+    let stateTimer = 4.0;
+    let trickCooldown = 5.5;
+    let bannerTimeout = null;
+
+    // PeerJS Online Multiplayer State
+    let peer = null, connections = new Map(), remotePlayers = new Map(), roomCode = '', isHost = true;
+
+    function showBanner(msg) {
+      trickBanner.textContent = msg;
+      trickBanner.style.display = 'block';
+      clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => { trickBanner.style.display = 'none'; }, 2400);
+    }
+
+    function playSound(type) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), now = audioCtx.currentTime;
+        if (type === 'punch') {
+          o.type = 'triangle'; o.frequency.setValueAtTime(170, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.2);
+          g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+          o.start(now); o.stop(now + 0.2);
+        } else if (type === 'teleport') {
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(90, now); o.frequency.exponentialRampToValueAtTime(420, now + 0.18);
+          g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+          o.start(now); o.stop(now + 0.18);
+        } else if (type === 'laugh') {
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(220, now); o.frequency.linearRampToValueAtTime(130, now + 0.28);
+          g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+          o.start(now); o.stop(now + 0.28);
+        }
+        o.connect(g); g.connect(audioCtx.destination);
+      } catch (e) {}
+    }
+
+    function broadcast(payload) {
+      connections.forEach((c) => { if (c.open) c.send(payload); });
+    }
+
+    function setupConnection(conn) {
+      conn.on('open', () => {
+        connections.set(conn.peer, conn);
+        updateNetUI();
+      });
+      conn.on('data', (data) => {
+        if (data.type === 'player_state' && scene) {
+          let rp = remotePlayers.get(conn.peer);
+          if (!rp) {
+            const avatar = createRobloxAvatar(data.charType);
+            scene.add(avatar);
+            rp = { avatar, charType: data.charType, phase: 0 };
+            remotePlayers.set(conn.peer, rp);
+          }
+          const dx = data.px - rp.avatar.position.x;
+          const dz = data.pz - rp.avatar.position.z;
+          const moving = Math.hypot(dx, dz) > 0.01;
+
+          rp.avatar.position.set(data.px, 0, data.pz);
+          rp.avatar.rotation.y = data.ry;
+
+          if (moving) {
+            rp.phase += 0.35;
+            rp.avatar.userData.lLeg.rotation.x = Math.sin(rp.phase) * 0.6;
+            rp.avatar.userData.rLeg.rotation.x = -Math.sin(rp.phase) * 0.6;
+            rp.avatar.userData.lArm.rotation.x = -Math.sin(rp.phase) * 0.5;
+            rp.avatar.userData.rArm.rotation.x = Math.sin(rp.phase) * 0.5;
+          }
+        } else if (data.type === 'entity_sync' && !isHost && entity303) {
+          // Guest mirrors Host's exact Entity 303 position, hiding state & decoy clone!
+          entity303.position.set(data.ex, 0, data.ez);
+          entity303.rotation.y = data.ery;
+          entity303.scale.set(1, data.ehide ? 0.58 : 1, 1);
+          aiState = data.astate;
+          score = data.score;
+          scoreEl.textContent = score;
+          if (decoyClone) {
+            decoyClone.visible = data.decoyV;
+            decoyClone.position.set(data.dx, 0, data.dz);
+          }
+          if (data.banner) showBanner(data.banner);
+        } else if (data.type === 'guest_punched' && isHost && entity303) {
+          // Guest landed a punch on Entity 303! Host applies knockback & score for both players
+          handleEntityPunched(new THREE.Vector3(data.kx, 0, data.kz));
+        }
+      });
+      conn.on('close', () => {
+        connections.delete(conn.peer);
+        const rp = remotePlayers.get(conn.peer);
+        if (rp && scene) { scene.remove(rp.avatar); remotePlayers.delete(conn.peer); }
+        updateNetUI();
+      });
+    }
+
+    function updateNetUI() {
+      const total = connections.size + 1;
+      netBadge.style.display = roomCode ? 'block' : 'none';
+      netBadge.textContent = `ROOM ${roomCode}: ${total} PLAYER(S)`;
+      if (roomCode) roomStatus.textContent = `Room ${roomCode} (${total} connected) — Tap START HUNT!`;
+    }
+
+    hostBtn.addEventListener('click', () => {
+      isHost = true;
+      roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+      roomStatus.textContent = 'Creating room...';
+      peer = new Peer('E303MR-' + roomCode);
+      peer.on('open', () => {
+        roomStatus.textContent = `Code: ${roomCode} (Brother enters this & taps JOIN!)`;
+        updateNetUI();
+      });
+      peer.on('error', (e) => { roomStatus.textContent = 'Error: ' + e.type; });
+      peer.on('connection', (conn) => setupConnection(conn));
+    });
+
+    joinBtn.addEventListener('click', () => {
+      const code = roomInput.value.trim().toUpperCase();
+      if (!code) { alert('Enter the 4-letter Room Code!'); return; }
+      isHost = false;
+      roomCode = code;
+      roomStatus.textContent = `Joining ${code}...`;
+      peer = new Peer();
+      peer.on('open', () => {
+        const conn = peer.connect('E303MR-' + code);
+        setupConnection(conn);
+      });
+      peer.on('error', (e) => { roomStatus.textContent = 'Join error: ' + e.type; });
+    });
+
+    // Build Blocky 3D Roblox Avatar: 'BACON' (Sammy / Bacon Hair) or 'NOOB'
+    function createRobloxAvatar(charType) {
+      const avatar = new THREE.Group();
+      const isBacon = charType === 'BACON';
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: isBacon ? 0xf3d2b3 : 0xfacc15, roughness: 0.4 });
+      const torsoMat = new THREE.MeshStandardMaterial({ color: isBacon ? 0x18181b : 0x2563eb, roughness: 0.6 });
+      const legMat = new THREE.MeshStandardMaterial({ color: isBacon ? 0x1e293b : 0x22c55e, roughness: 0.6 });
+
+      // Blocky Roblox Torso
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.24), torsoMat);
+      torso.position.y = 0.86;
+      avatar.add(torso);
+
+      // Sammy's Grey Under-Shirt Stripe on Black Jacket
+      if (isBacon) {
+        const undershirt = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.54, 0.25), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+        undershirt.position.set(0, 0.86, 0.005);
+        avatar.add(undershirt);
+      }
+
+      // Blocky Roblox Head + Classic Smile Face
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), skinMat);
+      head.position.y = 1.32;
+      avatar.add(head);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+      [-0.065, 0.065].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.055, 0.02), eyeMat);
+        eye.position.set(ex, 1.35, 0.165);
+        avatar.add(eye);
+      });
+      const smile = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.02), eyeMat);
+      smile.position.set(0, 1.25, 0.165);
+      avatar.add(smile);
+
+      // Sammy's Iconic Spiky Brown Bacon Hair!
+      if (isBacon) {
+        const baconMat = new THREE.MeshStandardMaterial({ color: 0x5c3317, roughness: 0.7 });
+        const hairBase = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.11, 0.35), baconMat);
+        hairBase.position.set(0, 1.50, -0.01);
+        avatar.add(hairBase);
+
+        for (let b = -2; b <= 2; b++) {
+          const spike = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.15, 0.28), baconMat);
+          spike.position.set(b * 0.068, 1.55, 0.02);
+          spike.rotation.z = b * -0.14;
+          spike.rotation.x = 0.18;
+          avatar.add(spike);
+        }
+      }
+
+      // Blocky Roblox Arms & Legs pivoted at shoulders/hips
+      const lArm = new THREE.Group(); lArm.position.set(-0.34, 1.10, 0);
+      const lArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.54, 0.22), isBacon ? torsoMat : skinMat);
+      lArmMesh.position.y = -0.25; lArm.add(lArmMesh);
+
+      const rArm = new THREE.Group(); rArm.position.set(0.34, 1.10, 0);
+      const rArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.54, 0.22), isBacon ? torsoMat : skinMat);
+      rArmMesh.position.y = -0.25; rArm.add(rArmMesh);
+
+      const lLeg = new THREE.Group(); lLeg.position.set(-0.12, 0.58, 0);
+      const lLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.58, 0.22), legMat);
+      lLegMesh.position.y = -0.29; lLeg.add(lLegMesh);
+
+      const rLeg = new THREE.Group(); rLeg.position.set(0.12, 0.58, 0);
+      const rLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.58, 0.22), legMat);
+      rLegMesh.position.y = -0.29; rLeg.add(rLegMesh);
+
+      avatar.add(lArm, rArm, lLeg, rLeg);
+      avatar.userData = { lArm, rArm, lLeg, rLeg };
+      return avatar;
+    }
+
+    function createEntity303(isDecoy = false) {
+      const root = new THREE.Group();
+      const cloakMat = new THREE.MeshStandardMaterial({
+        color: isDecoy ? 0x94a3b8 : 0xf8fafc, roughness: 0.7, transparent: isDecoy, opacity: isDecoy ? 0.55 : 1.0
+      });
+      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.34, 1.15, 14), cloakMat); robe.position.y = 0.72;
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), cloakMat); hood.position.set(0, 1.42, -0.02);
+      const faceVoid = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 14), new THREE.MeshBasicMaterial({ color: 0x09090b }));
+      faceVoid.position.set(0, 1.40, 0.06);
+
+      const redEyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      [-0.065, 0.065].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.025, 0.03), redEyeMat);
+        eye.position.set(ex, 1.42, 0.22); root.add(eye);
+      });
+
+      const sash = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.85, 0.44), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+      sash.position.set(0, 0.78, 0);
+
+      const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.62, 10), cloakMat);
+      lArm.position.set(-0.28, 0.96, 0.08); lArm.rotation.x = -0.5;
+      const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.62, 10), cloakMat);
+      rArm.position.set(0.28, 0.96, 0.08); rArm.rotation.x = -0.5;
+
+      const darkLimb = new THREE.MeshStandardMaterial({ color: 0x18181b, transparent: isDecoy, opacity: isDecoy ? 0.55 : 1.0 });
+      const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.45, 8), darkLimb); lLeg.position.set(-0.11, 0.22, 0);
+      const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.45, 8), darkLimb); rLeg.position.set(0.11, 0.22, 0);
+
+      root.add(robe, hood, faceVoid, sash, lArm, rArm, lLeg, rLeg);
+      root.userData = { lArm, rArm, lLeg, rLeg, phase: 0 };
+      scene.add(root);
+      return root;
+    }
+
+    function captureCleanRoom() {
+      if (videoEl.readyState >= 2) {
+        cleanRoomCanvas.width = videoEl.videoWidth || 640;
+        cleanRoomCanvas.height = videoEl.videoHeight || 480;
+        cleanRoomCtx.drawImage(videoEl, 0, 0, cleanRoomCanvas.width, cleanRoomCanvas.height);
+        hasCleanRoom = true;
+      }
+    }
+
+    bgBtn.addEventListener('click', () => {
+      captureCleanRoom();
+      playSound('teleport');
+      statusEl.textContent = 'Room Background Saved!';
+    });
+
+    // Erase real human bodies in camera view so your brother appears ONLY as his Roblox avatar!
+    const BODY_SEGMENTS = [
+      [11, 12], [11, 23], [12, 24], [23, 24],
+      [11, 13], [13, 15], [12, 14], [14, 16],
+      [23, 25], [25, 27], [24, 26], [26, 28]
+    ];
+
+    function renderPassthroughWithBodyEraser() {
+      if (videoEl.readyState < 2) return;
+      const w = videoEl.videoWidth || 640, h = videoEl.videoHeight || 480;
+      if (passCanvas.width !== w || passCanvas.height !== h) { passCanvas.width = w; passCanvas.height = h; }
+
+      passCtx.drawImage(videoEl, 0, 0, w, h);
+
+      let personVisible = false;
+      if (latestPoseLandmarks) {
+        for (let i = 0; i < latestPoseLandmarks.length; i++) {
+          if (latestPoseLandmarks[i] && latestPoseLandmarks[i].visibility > 0.5) { personVisible = true; break; }
+        }
+      }
+
+      if (!personVisible) { captureCleanRoom(); return; }
+
+      if (hasCleanRoom && personVisible) {
+        passCtx.save();
+        passCtx.beginPath();
+        BODY_SEGMENTS.forEach(([a, b]) => {
+          const pA = latestPoseLandmarks[a], pB = latestPoseLandmarks[b];
+          if (pA && pB && (pA.visibility > 0.4 || pB.visibility > 0.4)) {
+            passCtx.moveTo(pA.x * w, pA.y * h);
+            passCtx.lineTo(pB.x * w, pB.y * h);
+          }
+        });
+        if (latestPoseLandmarks[0] && latestPoseLandmarks[0].visibility > 0.4) {
+          const nose = latestPoseLandmarks[0];
+          passCtx.moveTo(nose.x * w, nose.y * h - 25);
+          passCtx.lineTo(nose.x * w, nose.y * h + 25);
+        }
+        passCtx.lineCap = 'round';
+        passCtx.lineWidth = Math.max(w * 0.18, 85);
+        passCtx.filter = 'blur(10px)';
+        passCtx.strokeStyle = passCtx.createPattern(cleanRoomCanvas, 'no-repeat');
+        passCtx.stroke();
+        passCtx.restore();
+      }
+    }
+
+    function spawnSmokeBurst(pos, colorHex = 0x18181b, count = 24) {
+      const geo = new THREE.SphereGeometry(0.065, 6, 6);
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i % 4 === 0 ? 0xef4444 : colorHex, transparent: true, opacity: 0.85 }));
+        p.position.copy(pos);
+        p.userData = { vel: new THREE.Vector3((Math.random()-0.5)*3.5, Math.random()*2.5+0.3, (Math.random()-0.5)*3.5), life: 1.0 };
+        scene.add(p); particles.push(p);
+      }
+    }
+
+    function init3D() {
+      scene = new THREE.Scene();
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setClearColor(0x000000, 0);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      threeContainer.appendChild(renderer.domElement);
+
+      playerRig = new THREE.Group();
+      // Both players start near the shared room origin so Entity 303 & Roblox avatars align in the room!
+      playerRig.position.set(isHost ? -0.6 : 0.6, 1.45, 0);
+      scene.add(playerRig);
+
+      camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.05, 100);
+      playerRig.add(camera);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.88));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
+      keyLight.position.set(2, 5, 3);
+      scene.add(keyLight);
+
+      entity303 = createEntity303(false);
+      entity303.position.set(0, 0, -2.6);
+
+      decoyClone = createEntity303(true);
+      decoyClone.visible = false;
+
+      // Your First-Person Blocky Roblox Hands matching your chosen character (Bacon vs Noob)
+      const handColor = selectedChar === 'BACON' ? 0xf3d2b3 : 0xfacc15;
+      for (let h = 0; h < 2; h++) {
+        const fist = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.14, 0.18),
+          new THREE.MeshStandardMaterial({ color: handColor, roughness: 0.4 })
+        );
+        fist.visible = false;
+        camera.add(fist);
+        fistMeshes.push({ mesh: fist, visible: false, cd: 0 });
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    summonBtn.addEventListener('click', () => {
+      if (!entity303 || !camera) return;
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      forward.y = 0; forward.normalize();
+      spawnSmokeBurst(entity303.position.clone().add(new THREE.Vector3(0, 0.8, 0)));
+      entity303.position.set(playerRig.position.x + forward.x * 2.2, 0, playerRig.position.z + forward.z * 2.2);
+      aiState = 'CHASE'; stateTimer = 5.0;
+      playSound('teleport');
+      showBanner('ENTITY 303 APPEARED!');
+    });
+
+    function initMotion() {
+      const zee = new THREE.Vector3(0, 0, 1), euler = new THREE.Euler(), q0 = new THREE.Quaternion();
+      const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+
+      window.addEventListener('deviceorientation', (e) => {
+        if (e.alpha === null) return;
+        const orient = window.screen.orientation ? THREE.MathUtils.degToRad(window.screen.orientation.angle) : 0;
+        euler.set(THREE.MathUtils.degToRad(e.beta), THREE.MathUtils.degToRad(e.alpha), -THREE.MathUtils.degToRad(e.gamma), 'YXZ');
+        camera.quaternion.setFromEuler(euler); camera.quaternion.multiply(q1);
+        camera.quaternion.multiply(q0.setFromAxisAngle(zee, -orient));
+      });
+
+      window.addEventListener('devicemotion', (e) => {
+        const acc = e.accelerationIncludingGravity || e.acceleration;
+        if (!acc) return;
+        const delta = Math.abs(Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0) - 9.81);
+        const now = performance.now();
+        if (delta > 1.8 && now - lastStepTime > 300) {
+          lastStepTime = now;
+          walkSpeed = 1.8;
+        }
+      });
+    }
+
+    async function initCameraAndAI() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: 640, height: 480 },
+        audio: false
+      });
+      videoEl.srcObject = stream;
+      await videoEl.play();
+      captureCleanRoom();
+
+      const hands = new Hands({ locateFile: (f) => mpHandsBase + f });
+      hands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+
+      hands.onResults((res) => {
+        const det = res.multiHandLandmarks || [];
+        for (let h = 0; h < 2; h++) {
+          const fm = fistMeshes[h];
+          if (det[h]) {
+            const palm = det[h][9];
+            fm.mesh.position.set((palm.x - 0.5) * 1.5, -(palm.y - 0.5) * 1.2 - 0.1, -0.78 - palm.z * 1.2);
+            fm.mesh.visible = true; fm.visible = true;
+          } else {
+            fm.mesh.visible = false; fm.visible = false;
+          }
+        }
+      });
+
+      const pose = new Pose({ locateFile: (f) => mpPoseBase + f });
+      pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+      pose.onResults((res) => { latestPoseLandmarks = res.poseLandmarks || null; });
+
+      let toggle = 0;
+      async function loop() {
+        if (videoEl.readyState >= 2) {
+          if (toggle % 2 === 0) await hands.send({ image: videoEl });
+          else await pose.send({ image: videoEl });
+          toggle++;
+        }
+        requestAnimationFrame(loop);
+      }
+      loop();
+    }
+
+    function handleEntityPunched(knockDir) {
+      score++;
+      scoreEl.textContent = score;
+      playSound('punch');
+      const center = entity303.position.clone().add(new THREE.Vector3(0, 0.95, 0));
+      spawnSmokeBurst(center, 0x09090b, 30);
+      entity303.position.addScaledVector(knockDir, 1.8);
+      aiState = 'STUNNED';
+      stateTimer = 1.4;
+      decoyClone.visible = false;
+      showBanner('ENTITY 303 PUNCHED! +1');
+    }
+
+    function triggerEntityTrick() {
+      const trickRoll = Math.random();
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      forward.y = 0; forward.normalize();
+
+      spawnSmokeBurst(entity303.position.clone().add(new THREE.Vector3(0, 0.8, 0)));
+      playSound('teleport');
+
+      let msg = '';
+      if (trickRoll < 0.4) {
+        entity303.position.set(playerRig.position.x - forward.x * 2.1, 0, playerRig.position.z - forward.z * 2.1);
+        aiState = 'CHASE'; stateTimer = 4.5;
+        msg = 'TRICK: HE TELEPORTED BEHIND YOU!';
+      } else if (trickRoll < 0.75) {
+        const a = Math.random() * Math.PI * 2;
+        entity303.position.set(playerRig.position.x + Math.cos(a) * 2.8, 0, playerRig.position.z + Math.sin(a) * 2.8);
+        aiState = 'HIDE'; stateTimer = 5.0; playSound('laugh');
+        msg = 'TRICK: HE IS HIDING IN THE ROOM!';
+      } else {
+        decoyClone.visible = true;
+        decoyClone.position.set(playerRig.position.x + forward.x * 2.2, 0, playerRig.position.z + forward.z * 2.2);
+        const side = new THREE.Vector3(-forward.z, 0, forward.x);
+        entity303.position.set(playerRig.position.x + side.x * 2.3, 0, playerRig.position.z + side.z * 2.3);
+        aiState = 'CHASE'; stateTimer = 4.5;
+        msg = 'TRICK: SHADOW CLONE DECOY!';
+      }
+      showBanner(msg);
+      if (isHost) {
+        broadcast({
+          type: 'entity_sync',
+          ex: entity303.position.x, ez: entity303.position.z, ery: entity303.rotation.y,
+          ehide: aiState === 'HIDE', astate: aiState, score,
+          decoyV: decoyClone.visible, dx: decoyClone.position.x, dz: decoyClone.position.z,
+          banner: msg
+        });
+      }
+    }
+
+    let prevT = performance.now(), netSyncT = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - prevT) / 1000, 0.05);
+      prevT = now;
+
+      renderPassthroughWithBodyEraser();
+
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      forward.y = 0; forward.normalize();
+      if (walkSpeed > 0.04) {
+        playerRig.position.addScaledVector(forward, walkSpeed * dt);
+        walkSpeed *= Math.pow(0.06, dt);
+      }
+
+      // HOST runs Entity 303's AI and syncs his exact position to Guest
+      if (isHost) {
+        stateTimer -= dt;
+        trickCooldown -= dt;
+        if (trickCooldown <= 0 && aiState !== 'STUNNED') {
+          trickCooldown = 6.5 + Math.random() * 3.5;
+          triggerEntityTrick();
+        }
+
+        // Target nearest player (Host or connected Guest)
+        let targetPos = playerRig.position;
+        remotePlayers.forEach((rp) => {
+          if (rp.avatar.position.distanceTo(entity303.position) < targetPos.distanceTo(entity303.position)) {
+            targetPos = rp.avatar.position;
+          }
+        });
+
+        const toTarget = new THREE.Vector3(targetPos.x - entity303.position.x, 0, targetPos.z - entity303.position.z);
+        const dist = toTarget.length();
+        if (dist > 0.01) toTarget.normalize();
+
+        const u = entity303.userData;
+        if (aiState === 'HIDE') {
+          statusEl.textContent = 'He is hiding... look around!';
+          entity303.scale.set(1, 0.58, 1);
+          entity303.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+          if (dist < 1.6 || stateTimer <= 0) {
+            aiState = 'CHASE'; entity303.scale.set(1, 1, 1); playSound('laugh');
+            showBanner('HE JUMPED OUT!');
+          }
+        } else if (aiState === 'STUNNED') {
+          statusEl.textContent = 'Stunned!';
+          entity303.rotation.z = Math.sin(now * 0.04) * 0.25;
+          if (stateTimer <= 0) { entity303.rotation.z = 0; triggerEntityTrick(); }
+        } else {
+          statusEl.textContent = dist < 1.6 ? 'PUNCH HIM NOW!' : 'Entity 303 is hunting!';
+          entity303.scale.set(1, 1, 1);
+          entity303.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+          u.phase += dt * 10;
+          if (dist > 0.95) {
+            entity303.position.addScaledVector(toTarget, 1.35 * dt);
+            u.lLeg.rotation.x = Math.sin(u.phase) * 0.55;
+            u.rLeg.rotation.x = -Math.sin(u.phase) * 0.55;
+          } else {
+            playSound('laugh');
+            spawnSmokeBurst(entity303.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xef4444, 18);
+            triggerEntityTrick();
+          }
+        }
+      }
+
+      if (decoyClone.visible) {
+        decoyClone.lookAt(playerRig.position.x, 0, playerRig.position.z);
+      }
+
+      // Check Roblox Fist Punches against Entity 303 & Decoy
+      const fistW = new THREE.Vector3();
+      for (let h = 0; h < 2; h++) {
+        const fm = fistMeshes[h];
+        if (!fm.visible) continue;
+        if (fm.cd > 0) fm.cd -= dt;
+        fm.mesh.getWorldPosition(fistW);
+
+        const targetCenter = entity303.position.clone().add(new THREE.Vector3(0, 0.95, 0));
+        if (fistW.distanceTo(targetCenter) < 0.85 && fm.cd <= 0) {
+          fm.cd = 0.55;
+          const knockDir = entity303.position.clone().sub(playerRig.position); knockDir.y = 0; knockDir.normalize();
+          if (isHost) {
+            handleEntityPunched(knockDir);
+          } else {
+            playSound('punch');
+            spawnSmokeBurst(targetCenter, 0x09090b, 25);
+            broadcast({ type: 'guest_punched', kx: knockDir.x, kz: knockDir.z });
+          }
+        }
+
+        if (decoyClone.visible) {
+          const decoyCenter = decoyClone.position.clone().add(new THREE.Vector3(0, 0.95, 0));
+          if (fistW.distanceTo(decoyCenter) < 0.85) {
+            decoyClone.visible = false;
+            playSound('teleport');
+            spawnSmokeBurst(decoyCenter, 0x64748b, 20);
+            showBanner('FAKE SHADOW CLONE!');
+          }
+        }
+      }
+
+      // Sync Player Roblox Avatars & Host Entity 303 Position (20 times/sec)
+      if (connections.size > 0 && now - netSyncT > 50) {
+        netSyncT = now;
+        const yaw = Math.atan2(forward.x, forward.z);
+        broadcast({
+          type: 'player_state',
+          charType: selectedChar,
+          px: playerRig.position.x,
+          pz: playerRig.position.z,
+          ry: yaw
+        });
+
+        if (isHost) {
+          broadcast({
+            type: 'entity_sync',
+            ex: entity303.position.x, ez: entity303.position.z, ery: entity303.rotation.y,
+            ehide: aiState === 'HIDE', astate: aiState, score,
+            decoyV: decoyClone.visible, dx: decoyClone.position.x, dz: decoyClone.position.z
+          });
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.position.addScaledVector(p.userData.vel, dt);
+        p.userData.life -= dt * 1.4;
+        p.scale.setScalar(Math.max(p.userData.life, 0.01));
+        if (p.life <= 0 || p.userData.life <= 0) { scene.remove(p); particles.splice(i, 1); }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    startBtn.addEventListener('click', async () => {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          await DeviceOrientationEvent.requestPermission();
+        }
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          await DeviceMotionEvent.requestPermission();
+        }
+        startScreen.style.display = 'none';
+        init3D(); initMotion(); animate(performance.now()); await initCameraAndAI();
+      } catch (e) { alert('Error: ' + e.message); }
+    });
+  </script>
+</body>
+</html>
